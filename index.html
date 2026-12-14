@@ -234,6 +234,11 @@ details.acc .body{padding-bottom:14px;display:flex;flex-direction:column;gap:9px
 .langbtn{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 14px;border-radius:12px;background:var(--surface);border:2px solid var(--line);font-size:17px;font-weight:600}
 .langbtn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .gatebox.fit{height:100%;margin:0;gap:10px}.gatebox.fit .termsbox{flex:1 1 0;min-height:96px;max-height:none}.gatebox.fit .agree{font-size:14px;line-height:1.3}.gatebox.fit .agree span{font-size:14px}.gatebox.fit .title-xl{font-size:22px!important}.gatebox.fit .muted{font-size:14px}.gate:has(.fit){padding-bottom:max(14px,env(safe-area-inset-bottom,0px));padding-top:max(12px,env(safe-area-inset-top,0px))}
+.pimg .slides{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;cursor:pointer}.pimg .slides::-webkit-scrollbar{display:none}.pimg .slide{flex:0 0 100%;height:100%;position:relative;scroll-snap-align:center;scroll-snap-stop:always}.pimg .slide svg{width:100%;height:100%}
+.pimg .ph{position:absolute;right:10px;bottom:8px;z-index:2;font-size:12px;font-weight:700;background:rgba(0,0,0,.55);color:#fff;padding:3px 8px;border-radius:10px;pointer-events:none}
+.pimg .dots{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:6px;z-index:2;pointer-events:none}.pimg .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 2px rgba(0,0,0,.5)}.pimg .dots i.on{background:#fff;width:9px;height:9px;margin-top:-1px}
+.gatebox.shipfit{gap:8px}.gatebox.shipfit .title-xl{font-size:22px!important}.gatebox.shipfit>div>.muted,.gatebox.shipfit .muted{font-size:14px;line-height:1.35;margin-top:4px!important}.gatebox.shipfit .field{margin-bottom:6px!important}.gatebox.shipfit .field label{display:block;margin-bottom:3px}.gatebox.shipfit .notice{padding:8px 10px;font-size:13.5px;line-height:1.3}.gatebox.shipfit .shipbtns{margin-top:auto;gap:8px}
+@media (max-height:640px){.gatebox.shipfit .notice{display:none}}
 .termsbox{max-height:44vh;overflow:auto;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:4px 14px 10px;font-size:16px}
 .termsbox h3{font-size:16px;margin:14px 0 2px}
 .termsbox p{margin:0;color:var(--ink2)}
@@ -626,7 +631,7 @@ const S = {
 const LG = D.legal;
 S.onb = store.onb || null;
 S.launches = (store.launches || 0) + 1; if (['heritage', 'people', 'photo'].includes(S.filter)) S.filter = 'all'; if (S.filter === 'family') S.filter = 'all'; S.gpsWanted = !!store.gps; S.gpsState = 'off'; S.gpsFar = false; S.lastRender = null;
-S.base = 'osm'; S.baseChoice = 'osm';
+S.base = 'sat'; S.baseChoice = 'sat';
 (function () {
   const nl = 'en';
   S.lang = (S.onb && S.onb.lang) || nl;
@@ -1076,7 +1081,13 @@ function originLine() {
 }
 function placeItem(p) {
   const nm = esc(t(p.name));
-  return '<article class="pcard cat-' + p.cat + '"><div class="pimg"><button class="pbtn" data-act="detail" data-arg="' + p.id + '" aria-label="Open ' + nm + '">' + pic(p, 800) + '</button>' +
+  const more = (p.photo && p.photo.more) || [];
+  let gal;
+  if (more.length) {
+    const n = more.length + 1, sl = ['<div class="slide">' + pic(p, 800) + '</div>'].concat(more.map((x) => '<div class="slide"><img class="pic" src="' + esc(x) + '" alt="' + nm + '" loading="lazy" decoding="async"></div>'));
+    gal = '<div class="slides" data-act="detail" data-arg="' + p.id + '" tabindex="0" role="group" aria-label="' + nm + '. Photos: swipe left or right to see more.">' + sl.join('') + '</div><span class="ph" data-count="' + n + '">1 / ' + n + '</span><div class="dots" aria-hidden="true">' + sl.map((_, i) => '<i' + (i ? '' : ' class="on"') + '></i>').join('') + '</div>';
+  } else gal = '<button class="pbtn" data-act="detail" data-arg="' + p.id + '" aria-label="Open ' + nm + '">' + pic(p, 800) + '</button>';
+  return '<article class="pcard cat-' + p.cat + '"><div class="pimg">' + gal +
     '<button class="ibtn heartov" data-act="fav" data-arg="' + p.id + '" aria-pressed="' + S.fav.has(p.id) + '" aria-label="Save to favourites">' + icon('heart', 22) + '</button></div>' +
     '<button class="pbody" data-act="detail" data-arg="' + p.id + '"><span class="nm">' + nm + '</span><span class="tl">' + esc(t(p.tagline)) + '</span>' +
     '<span class="pmeta"><span class="mcat"><i class="dot"></i>' + (catLabel[p.cat] || '') + '</span>' + (p.flags.photo ? '<span class="mph">' + icon('camera', 15) + '<span class="mt">Photo spot</span></span>' : '') + '</span></button></article>';
@@ -1464,7 +1475,7 @@ function renderGate() {
   const L = LT();
   try { document.title = L.app; } catch (e) {}
   const badge = '';
-  let h = '<div class="gate" role="dialog" aria-modal="true"' + '><div class="gatebox' + (S.gate === 'terms' ? ' fit' : '') + '"' + (S.gateView ? ' style="margin:0"' : '') + '>';
+  let h = '<div class="gate" role="dialog" aria-modal="true"' + '><div class="gatebox' + (S.gate === 'terms' ? ' fit' : S.gate === 'ship' ? ' fit shipfit' : '') + '"' + (S.gateView ? ' style="margin:0"' : '') + '>';
   if (S.gate === 'lang') {
     h += (S.gateView ? '<div class="row" style="justify-content:flex-end"><button class="ibtn" data-act="gclose" aria-label="Close">' + icon('close', 18) + '</button></div>' : badge + '<div><h1 class="title-xl" lang="' + S.lang + '">' + esc(L.app) + '</h1></div>') + '<h2 style="font-size:19px">' + esc(L.choose) + '</h2>' +
       '<div class="langgrid" role="group" aria-label="' + esc(L.choose) + '">' + LG.order.map((k) => '<button class="langbtn" data-act="glang" data-arg="' + k + '" aria-pressed="' + (S.lang === k) + '" lang="' + k + '"><span>' + esc(LG.L[k].native) + '</span>' + (S.lang === k ? icon('check', 20) : '') + '</button>').join('') + '</div>' +
@@ -1521,7 +1532,7 @@ function returnSheet() {
   h += '<div class="notice info">' + icon('info', 18) + '<div>Directions open in your maps app. If time is short, a taxi is usually faster than walking. The app cannot hold the ship. Follow the instructions on your cruise documents.</div></div></div></div>';
   return h;
 }
-const APPV = '0.52';
+const APPV = '0.53';
 function aboutSheet() {
   const L = LT();
   return '<div class="scrim full" data-act="closeSheet"><div class="sheet full" data-stop="1" role="dialog" aria-label="' + esc(L.app) + '"><span class="grab"></span><div class="row" style="justify-content:flex-end"><button class="ibtn" data-act="closeSheet" aria-label="Close">' + icon('close', 18) + '</button></div>' +
